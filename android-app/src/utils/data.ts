@@ -1,5 +1,6 @@
 export const sections = [
   { id: 'dashboard', name: 'Dashboard', description: 'Today across the office', icon: 'dashboard', className: 'tile-dashboard' },
+  { id: 'calendar', name: 'Office Calendar', description: 'Upcoming office events', icon: 'dashboard', className: 'tile-calendar' },
   { id: 'gallery', name: 'Events & Gallery', description: 'People, places, moments', icon: 'gallery', className: 'tile-gallery' },
   { id: 'demo', name: 'Demo Mode', description: 'The Qualipro experience', icon: 'play', className: 'tile-demo' },
   { id: 'whiteboard', name: 'Whiteboard', description: 'Make an idea visible', icon: 'board', className: 'tile-whiteboard' }

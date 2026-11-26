@@ -7,6 +7,6 @@ export function Header({ subtitle, now, theme, onToggleTheme }: { subtitle?: str
       <span className="brand-divider" aria-hidden="true"/><span className="brand-office">OFFICE</span>
     </div>
     <div className="top-context">{subtitle || 'MALMÖ · SWEDEN'}</div>
-    <div className="top-right"><span className="status"><i className="live-dot"/> CONNECTED</span><span className="top-divider"/><span className="clock" aria-label="Local time">{now.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}</span><button className="theme-toggle" onClick={onToggleTheme} aria-label={'Switch to '+(theme==='dark'?'light':'dark')+' theme'} title={'Switch to '+(theme==='dark'?'light':'dark')+' theme'}><span aria-hidden="true">{theme==='dark'?'☼':'◐'}</span><small>{theme==='dark'?'LIGHT':'DARK'}</small></button></div>
+    <div className="top-right"><span className="status"><i className="local-content-dot"/> LOCAL CONTENT</span><span className="top-divider"/><span className="clock" aria-label="Device local time">{now.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}</span><button className="theme-toggle" onClick={onToggleTheme} aria-label={'Switch to '+(theme==='dark'?'light':'dark')+' theme'} title={'Switch to '+(theme==='dark'?'light':'dark')+' theme'}><span aria-hidden="true">{theme==='dark'?'☼':'◐'}</span><small>{theme==='dark'?'LIGHT':'DARK'}</small></button></div>
   </header>;
 }
