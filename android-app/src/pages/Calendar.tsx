@@ -1,59 +1,31 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CALENDAR_EMBED_URL, CALENDAR_REFRESH_MINUTES } from '../config/calendar';
-
+import { makeOfficeEvents } from './Dashboard';
+type Mode = 'day' | 'week' | 'month';
+const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+const dayLabel = (d: Date, options: Intl.DateTimeFormatOptions) => d.toLocaleDateString('en-GB', options);
 export function Calendar() {
-  const [url, setUrl] = useState(() => {
-    try { return localStorage.getItem('qualipro-calendar-url') || CALENDAR_EMBED_URL; }
-    catch { return CALENDAR_EMBED_URL; }
-  });
-  const [draft, setDraft] = useState(url);
-  const [editing, setEditing] = useState(!url);
-  const [reload, setReload] = useState(0);
-  const [loading, setLoading] = useState(Boolean(url));
-  const [failed, setFailed] = useState(false);
-  const [invalid, setInvalid] = useState(false);
-
-  useEffect(() => {
-    if (!url) return;
-    const id = window.setInterval(() => {
-      setLoading(true); setFailed(false); setReload((n) => n + 1);
-    }, CALENDAR_REFRESH_MINUTES * 60_000);
-    return () => window.clearInterval(id);
-  }, [url]);
-
-  const saveUrl = () => {
-    const trimmed = draft.trim();
-    if (trimmed && !/^https:\/\/calendar\.google\.com\/calendar\/embed\?/.test(trimmed)) { setInvalid(true); return; }
-    try {
-      if (trimmed) localStorage.setItem('qualipro-calendar-url', trimmed);
-      else localStorage.removeItem('qualipro-calendar-url');
-    } catch { /* the URL remains set for this session */ }
-    setUrl(trimmed); setLoading(Boolean(trimmed)); setFailed(false); setInvalid(false); setReload((n) => n + 1); setEditing(false);
-  };
-
-  return <main className="calendar-page">
-    <div className="calendar-heading">
-      <div><div className="overline">MALMÖ OFFICE <span className="tiny-line"/> SHARED SCHEDULE</div><h1>What's <em>ahead.</em></h1><p>Office calendar · Malmö, Sweden</p></div>
-      <button className="refresh-button" onClick={() => { setLoading(true); setFailed(false); setReload((n) => n + 1); }}>↻ &nbsp; REFRESH</button>
-    </div>
-    <section className="calendar-frame glass-panel">
-      {!url || editing ? <div className="calendar-empty">
-        <span className="calendar-mark">▦</span>
-        <h2>{url ? 'Calendar display settings' : 'Calendar ready to connect'}</h2>
-        <p>Paste the embed URL from Google Calendar. Use a dedicated calendar for this display.</p>
-        <div className="calendar-url-form">
-          <input aria-label="Google Calendar embed URL" value={draft} onChange={(event) => { setDraft(event.target.value); setInvalid(false); }} placeholder="https://calendar.google.com/calendar/embed?..." />
-          <button className="refresh-button" onClick={saveUrl}>SAVE CALENDAR</button>
-          {url && <button className="tool-button" onClick={() => setEditing(false)}>CANCEL</button>}
-        </div>
-        {invalid && <p className="calendar-validation" role="alert">Enter the Google Calendar embed URL from the embed code.</p>}
-        <small>Google embedding may require making the dedicated calendar public. Do not use a personal calendar.</small>
-      </div> : <>
-        {loading && <div className="calendar-state">Loading calendar…</div>}
-        {failed && <div className="calendar-state"><strong>Calendar unavailable</strong><span>Check the internet connection, then refresh.</span></div>}
-        <iframe key={reload} title="QualiPro office Google Calendar" src={url} onLoad={() => { setLoading(false); setFailed(false); }} onError={() => { setLoading(false); setFailed(true); }} allow="fullscreen" referrerPolicy="no-referrer-when-downgrade" />
-      </>}
-      {url && !editing && <button className="calendar-settings" aria-label="Change calendar URL" onClick={() => { setDraft(url); setEditing(true); }}>⚙ CALENDAR SETTINGS</button>}
+  const [cursor, setCursor] = useState(() => new Date()); const [mode, setMode] = useState<Mode>('week');
+  const [url, setUrl] = useState(() => { try { return localStorage.getItem('qualipro-calendar-url') || CALENDAR_EMBED_URL; } catch { return CALENDAR_EMBED_URL; } });
+  const [draft, setDraft] = useState(url); const [editing, setEditing] = useState(false); const [showSource, setShowSource] = useState(false); const [reload, setReload] = useState(0);
+  const [loading, setLoading] = useState(false); const [failed, setFailed] = useState(false); const [invalid, setInvalid] = useState(false);
+  const events = useMemo(() => makeOfficeEvents(new Date()), []);
+  useEffect(() => { if (!url || !showSource) return; const id = window.setInterval(() => { setLoading(true); setFailed(false); setReload((n) => n + 1); }, CALENDAR_REFRESH_MINUTES * 60_000); return () => window.clearInterval(id); }, [url, showSource]);
+  const startOfWeek = (value: Date) => { const d = new Date(value); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); d.setHours(0,0,0,0); return d; };
+  const days = useMemo(() => { const first = mode === 'month' ? new Date(cursor.getFullYear(), cursor.getMonth(), 1) : mode === 'week' ? startOfWeek(cursor) : new Date(cursor); const gridStart = mode === 'month' ? startOfWeek(first) : first; const count = mode === 'month' ? 42 : mode === 'week' ? 7 : 1; return Array.from({length:count}, (_, i) => { const d = new Date(gridStart); d.setDate(d.getDate()+i); return d; }); }, [cursor, mode]);
+  const move = (amount: number) => setCursor((d) => { const next = new Date(d); if (mode === 'month') next.setMonth(next.getMonth()+amount); else next.setDate(next.getDate()+amount*(mode === 'week'?7:1)); return next; });
+  const saveUrl = () => { const value = draft.trim(); if (value && !/^https:\/\/calendar\.google\.com\/calendar\/embed\?/.test(value)) { setInvalid(true); return; } try { if(value) localStorage.setItem('qualipro-calendar-url',value); else localStorage.removeItem('qualipro-calendar-url'); } catch { /* session value still applies */ } setUrl(value); setInvalid(false); setEditing(false); setShowSource(Boolean(value)); setLoading(Boolean(value)); setReload((n)=>n+1); };
+  const monthTitle = mode === 'day' ? dayLabel(cursor,{weekday:'long',day:'numeric',month:'long',year:'numeric'}) : mode === 'week' ? `${dayLabel(days[0],{day:'numeric',month:'short'})} – ${dayLabel(days[6],{day:'numeric',month:'long',year:'numeric'})}` : dayLabel(cursor,{month:'long',year:'numeric'});
+  return <main className="calendar-page calendar-v2">
+    <div className="calendar-heading"><div><div className="overline">MALMÖ OFFICE <span className="tiny-line"/> SHARED SCHEDULE</div><h1>Good things, <em>coming up.</em></h1><p>Make a little room for what’s next.</p></div><button className="refresh-button" onClick={() => { if(url) { setShowSource(true); setLoading(true); setFailed(false); setReload((n)=>n+1); } else setEditing(true); }}>{url ? '↻  SYNC CALENDAR' : '＋  CONNECT CALENDAR'}</button></div>
+    <section className="calendar-frame calendar-v2-frame glass-panel">
+      <header className="calendar-toolbar-v2"><div className="calendar-nav"><button aria-label="Previous" onClick={()=>move(-1)}>‹</button><button aria-label="Next" onClick={()=>move(1)}>›</button><button className="today-button" onClick={()=>setCursor(new Date())}>TODAY</button><strong>{monthTitle}</strong></div><div className="calendar-modes">{(['day','week','month'] as Mode[]).map((value)=><button key={value} className={mode===value?'active':''} onClick={()=>setMode(value)}>{value.toUpperCase()}</button>)}</div></header>
+      {showSource && url && !editing ? <div className="calendar-source"><div className="calendar-source-label">GOOGLE CALENDAR · SHARED SOURCE <button onClick={()=>setShowSource(false)}>BACK TO PREVIEW</button></div>{loading && <div className="calendar-state">Loading shared calendar…</div>}{failed && <div className="calendar-state">Calendar unavailable · check the connection and sync again.</div>}<iframe key={reload} title="QualiPro office Google Calendar" src={url} onLoad={()=>{setLoading(false);setFailed(false);}} onError={()=>{setLoading(false);setFailed(true);}} allow="fullscreen" referrerPolicy="no-referrer-when-downgrade" /></div> : <div key={mode+cursor.toDateString()} className={'calendar-grid calendar-mode-'+mode}>
+        {mode !== 'day' && ['MON','TUE','WED','THU','FRI','SAT','SUN'].map((label)=><div className="calendar-weekday" key={label}>{label}</div>)}
+        {days.map((day)=>{ const todaysEvents=events.filter((event)=>sameDay(event.date,day)); return <button key={day.toISOString()} className={'calendar-day '+(sameDay(day,new Date())?'is-today ':'')+(mode==='month'&&day.getMonth()!==cursor.getMonth()?'is-outside ':'')+(mode==='day'?'day-single':'')} onClick={()=>{setCursor(day);if(mode==='month')setMode('day');}}><span className="calendar-day-number">{mode==='day'?dayLabel(day,{weekday:'long',day:'numeric',month:'long'}):day.getDate()}{sameDay(day,new Date())&&<i>TODAY</i>}</span><div className="calendar-day-events">{todaysEvents.map((event)=><span key={event.title} className={'calendar-event event-'+event.color}><time>{event.start}</time><b>{event.title}</b><small>{event.place}</small></span>)}</div></button>;})}
+      </div>}
+      {editing && <div className="calendar-edit"><h2>Connect the shared schedule</h2><p>Keep your existing office only Google Calendar embed URL here.</p><div className="calendar-url-form"><input aria-label="Google Calendar embed URL" value={draft} onChange={(e)=>{setDraft(e.target.value);setInvalid(false);}} placeholder="https://calendar.google.com/calendar/embed?..."/><button className="refresh-button" onClick={saveUrl}>SAVE</button><button className="tool-button" onClick={()=>setEditing(false)}>CANCEL</button></div>{invalid&&<p className="calendar-validation">Enter a Google Calendar embed URL.</p>}</div>}
+      <footer className="calendar-footnote"><span><i className="live-dot"/> {url?'LOCAL PREVIEW · SHARED CALENDAR CONNECTED':'SAMPLE EVENTS · CONNECT A SHARED CALENDAR'}</span>{url&&<button onClick={()=>{setDraft(url);setEditing(true);}}>⚙ SOURCE SETTINGS</button>}<span>SELECT A DAY FOR DETAILS</span></footer>
     </section>
   </main>;
 }

@@ -10,9 +10,11 @@ import { useClock } from './hooks/useClock';
 import { useRemote, type RemoteAction } from './hooks/useRemote';
 import { sections } from './utils/data';
 import { MEDIA_ITEMS } from './config/media';
+import { loadRoomCalendars, saveRoomCalendars, type RoomCalendar } from './services/roomCalendars';
+import { Rooms } from './pages/Rooms';
 import './styles/app.css';
 
-type Page = 'home' | 'dashboard' | 'calendar' | 'gallery' | 'demo' | 'whiteboard';
+type Page = 'home' | 'dashboard' | 'calendar' | 'rooms' | 'gallery' | 'demo' | 'whiteboard';
 type Theme = 'light' | 'dark';
 const THEME_KEY = 'office-tv-theme';
 
@@ -33,6 +35,8 @@ export default function App() {
   const [galleryFull, setGalleryFull] = useState(false);
   const [demoPlaying, setDemoPlaying] = useState(false);
   const [theme, setTheme] = useState<Theme>(getInitialTheme);
+  const [rooms, setRooms] = useState<RoomCalendar[]>(loadRoomCalendars);
+  const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
   const now = useClock();
 
   useEffect(() => {
@@ -50,12 +54,21 @@ export default function App() {
   });
 
   const back = useCallback(() => {
+    if (page === 'rooms' && selectedRoomId) {
+      setSelectedRoomId(null);
+      return;
+    }
     if (page === 'gallery' && galleryFull) {
       setGalleryFull(false);
       return;
     }
     if (page !== 'home') setPage('home');
-  }, [page, galleryFull]);
+  }, [page, galleryFull, selectedRoomId]);
+
+  const updateRooms = (next: RoomCalendar[]) => {
+    setRooms(next);
+    try { saveRoomCalendars(next); } catch { /* Keep edits for this session if storage is unavailable. */ }
+  };
 
   const onRemote = useCallback((action: RemoteAction) => {
     if (action === 'ok' && (document.activeElement as HTMLElement | null)?.classList.contains('theme-toggle')) {
@@ -72,6 +85,18 @@ export default function App() {
 
     if (action === 'back') {
       back();
+      return;
+    }
+
+    if (page === 'calendar' || page === 'dashboard' || page === 'rooms') {
+      const selector = page === 'calendar' ? '.calendar-page' : page === 'dashboard' ? '.dashboard-page' : '.rooms-page';
+      const controls = Array.from(document.querySelectorAll<HTMLButtonElement>(`${selector} button:not(:disabled)`));
+      if (action === 'ok') { (document.activeElement as HTMLElement | null)?.click(); return; }
+      if (action === 'left' || action === 'up' || action === 'right' || action === 'down') {
+        const current = controls.indexOf(document.activeElement as HTMLButtonElement);
+        const delta = action === 'left' || action === 'up' ? -1 : 1;
+        controls[(current + delta + controls.length) % controls.length]?.focus();
+      }
       return;
     }
 
@@ -107,14 +132,16 @@ export default function App() {
 
   const subtitle = page === 'home'
     ? 'MALMÖ · SWEDEN'
-    : sections.find((section) => section.id === page)?.name.toUpperCase();
+    : page === 'rooms' ? 'ROOM CALENDARS'
+      : sections.find((section) => section.id === page)?.name.toUpperCase();
 
   return (
     <div className={`app-shell ${page === 'whiteboard' ? 'board-shell ' : ''}${galleryFull ? 'gallery-full' : ''}`}>
       <Header subtitle={subtitle} now={now} theme={theme} onToggleTheme={toggleTheme} />
       {page === 'home' ? <Home now={now} selected={selected} onSelect={setSelected} onOpen={setPage} />
-        : page === 'dashboard' ? <Dashboard date={now} />
+        : page === 'dashboard' ? <Dashboard date={now} rooms={rooms} onOpenCalendar={() => setPage('calendar')} onOpenRooms={() => { setSelectedRoomId(null); setPage('rooms'); }} onOpenRoom={(id) => { setSelectedRoomId(id); setPage('rooms'); }} />
           : page === 'calendar' ? <Calendar />
+          : page === 'rooms' ? <Rooms rooms={rooms} selectedRoomId={selectedRoomId} onSave={updateRooms} onOpenRoom={setSelectedRoomId} onBackOverview={() => setSelectedRoomId(null)} />
           : page === 'gallery' ? <Gallery index={image} setIndex={setImage} full={galleryFull} onToggleFull={() => setGalleryFull((value) => !value)} />
             : page === 'demo' ? <Demo playing={demoPlaying} toggle={() => setDemoPlaying((value) => !value)} />
               : <Whiteboard />}
