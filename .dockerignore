@@ -1,0 +1,9 @@
+.git
+.github
+.gradle
+**/node_modules
+**/dist
+**/build
+**/.idea
+**/.DS_Store
+tizen

@@ -20,6 +20,22 @@ npm run build
 
 ## Build the Android app
 
+### Build with Docker
+
+Install and start Docker Desktop (or Docker Engine with the Compose plugin), then run this command from the repository root:
+
+```sh
+docker compose run --rm android-builder
+```
+
+The image includes Node.js 22.12, JDK 21, and Android SDK Platform 36. The command installs the locked npm dependencies, runs the existing `android:sync` script, and builds the debug APK with the included Gradle wrapper. The first run downloads the image dependencies and can take several minutes; later builds reuse the image and a persistent Gradle cache. You need an internet connection for dependency downloads.
+
+The APK is available on the host at `android-app/android/app/build/outputs/apk/debug/app-debug.apk`. On Apple Silicon Macs, Docker Desktop runs the Linux x86_64 Android SDK tools through emulation.
+
+If the build fails while downloading dependencies, check the internet connection and rerun the command. If Gradle reports an SDK or license error, rebuild the image with `docker compose build --no-cache android-builder` and rerun the build. On Apple Silicon, ensure Docker Desktop's Rosetta support is enabled if emulation is unavailable.
+
+### Build natively
+
 The Capacitor Android project is already included in `android/`. After installing dependencies, build and sync the web app into the native project:
 
 ```sh
